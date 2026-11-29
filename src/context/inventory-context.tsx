@@ -227,6 +227,18 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
                         }
                     }
 
+                    // Extensión de plazo de pago para órdenes de HIDROCARBUROS BBC hasta el 23/12/2026 según solicitud del usuario
+                    if ((invNum === 'INV-RVNUV' || invNum === 'INV-YVKDO') && s.status === 'Por Cobrar') {
+                        const newDueDate = new Date(2026, 11, 23, 23, 59, 59);
+                        const currentDue = s.dueDate ? new Date(s.dueDate as any) : null;
+                        if (!currentDue || currentDue.getTime() < newDueDate.getTime()) {
+                            s.dueDate = newDueDate;
+                            if (doc.ref) {
+                                updateDoc(doc.ref, { dueDate: newDueDate }).catch(() => {});
+                            }
+                        }
+                    }
+
                     if (s && s.saleType !== 'Cortesía' && s.status !== 'Cancelado') {
                         const userName = (s.user || '').trim().toLowerCase();
                         const isRobertOrSeller = userName.includes('robert') || userName.includes('vivas') || userName.includes('sofia');
