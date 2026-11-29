@@ -481,15 +481,37 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
                 let detailsText = '';
 
                 if (values.sourceId === 'factory') {
-                    const productInFactory = finishedProducts.find(p => p.name === values.productName);
-                    if (!productInFactory) throw new Error(`Producto ${values.productName} no encontrado en fábrica.`);
-                    const factoryProductRef = doc(db, 'finishedProducts', productInFactory.id);
-                    const factoryProductDoc = await transaction.get(factoryProductRef);
-                    if (!factoryProductDoc.exists()) throw new Error("Producto no encontrado en fábrica.");
-                    const factoryProductData = factoryProductDoc.data() as FinishedProduct;
+                    // Un mismo producto puede existir en varios documentos (uno por zona de fabricación).
+                    // Leemos todos y descontamos de ellos hasta cubrir la cantidad solicitada.
+                    const productsInFactory = finishedProducts.filter(p => p.name === values.productName);
+                    if (productsInFactory.length === 0) throw new Error(`Producto ${values.productName} no encontrado en fábrica.`);
 
-                    if (factoryProductData.quantity < values.quantity) throw new Error("Stock insuficiente en fábrica.");
-                    transaction.update(factoryProductRef, { quantity: factoryProductData.quantity - values.quantity });
+                    const factoryDocs: { ref: any; quantity: number }[] = [];
+                    for (const p of productsInFactory) {
+                        const ref = doc(db, 'finishedProducts', p.id);
+                        const snap = await transaction.get(ref);
+                        if (snap.exists()) {
+                            factoryDocs.push({ ref, quantity: Number((snap.data() as FinishedProduct).quantity) || 0 });
+                        }
+                    }
+                    if (factoryDocs.length === 0) throw new Error("Producto no encontrado en fábrica.");
+
+                    const requested = Number(values.quantity) || 0;
+                    const totalAvailable = factoryDocs.reduce((sum, d) => sum + d.quantity, 0);
+                    if (totalAvailable < requested) {
+                        throw new Error(`Stock insuficiente en fábrica. Disponible: ${totalAvailable}, solicitado: ${requested}.`);
+                    }
+
+                    // Descontar primero de los documentos con más stock
+                    let remaining = requested;
+                    for (const d of factoryDocs.sort((a, b) => b.quantity - a.quantity)) {
+                        if (remaining <= 0) break;
+                        const take = Math.min(d.quantity, remaining);
+                        if (take > 0) {
+                            transaction.update(d.ref, { quantity: d.quantity - take });
+                            remaining -= take;
+                        }
+                    }
                     detailsText = `De Fábrica a ${destWarehouseData.name}`;
                 } else {
                     const sourceWarehouseRef = doc(db, 'warehouses', values.sourceId);
@@ -499,10 +521,11 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
                     
                     const sourceStock = [...sourceWarehouseData.stock];
                     const sourceIndex = sourceStock.findIndex(s => s.productName === values.productName);
-                    if (sourceIndex === -1 || sourceStock[sourceIndex].quantity < values.quantity) {
-                        throw new Error("Stock insuficiente en almacén de origen.");
+                    const sourceQty = sourceIndex === -1 ? 0 : (Number(sourceStock[sourceIndex].quantity) || 0);
+                    if (sourceIndex === -1 || sourceQty < values.quantity) {
+                        throw new Error(`Stock insuficiente en ${sourceWarehouseData.name}. Disponible: ${sourceQty}, solicitado: ${values.quantity}.`);
                     }
-                    sourceStock[sourceIndex].quantity -= values.quantity;
+                    sourceStock[sourceIndex] = { ...sourceStock[sourceIndex], quantity: sourceQty - values.quantity };
                     const cleanStock = sourceStock.filter(s => s.quantity > 0);
                     transaction.update(sourceWarehouseRef, { stock: cleanStock });
                     detailsText = `De ${sourceWarehouseData.name} a ${destWarehouseData.name}`;

@@ -81,7 +81,14 @@ export function TransferForm({ finishedProducts, warehouses, onSubmit, onClose, 
   const selectedSourceId = form.watch('sourceId');
 
   const availableProducts = selectedSourceId === 'factory' 
-    ? finishedProducts.filter(p => p.quantity > 0).map(p => ({ id: p.id, name: p.name, quantity: p.quantity }))
+    ? Object.values(
+        finishedProducts.reduce((acc, p) => {
+          const qty = Number(p.quantity) || 0;
+          if (!acc[p.name]) acc[p.name] = { id: p.name, name: p.name, quantity: 0 };
+          acc[p.name].quantity += qty;
+          return acc;
+        }, {} as Record<string, { id: string; name: string; quantity: number }>)
+      ).filter(p => p.quantity > 0)
     : (warehouses.find(w => String(w.id) === selectedSourceId)?.stock || []).filter(s => (Number(s.quantity) || 0) > 0).map(s => ({ id: s.productName, name: s.productName, quantity: s.quantity }));
 
   return (
