@@ -1,5 +1,6 @@
 import type { Warehouse } from '@/lib/inventory-data';
 import type { TransferFormValues } from '@/components/transfer-form';
+import { drawLetterhead } from '@/lib/pdf-letterhead';
 
 export const generateDeliveryNotePDF = async (data: TransferFormValues, transferId: string, warehouses: Warehouse[]) => {
     const { default: jsPDF } = await import('jspdf');
@@ -19,10 +20,12 @@ export const generateDeliveryNotePDF = async (data: TransferFormValues, transfer
         console.error("QR Code Error:", e);
     }
 
-    const drawContent = (yOffset: number, isCopy: boolean) => {
+    const drawContent = (sectionTop: number, isCopy: boolean) => {
         const warehouseName = warehouses.find(w => String(w.id) === data.warehouseId)?.name || 'N/A';
         const sourceName = data.sourceId === 'factory' ? 'Fábrica' : (warehouses.find(w => String(w.id) === data.sourceId)?.name || 'N/A');
         const transferDate = new Date().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });
+
+        const yOffset = drawLetterhead(doc, sectionTop, margin) - 2;
 
         doc.setFontSize(20);
         doc.text("Nota de Entrega", margin, yOffset + 8);
@@ -62,7 +65,7 @@ export const generateDeliveryNotePDF = async (data: TransferFormValues, transfer
             doc.setFontSize(100);
             doc.setTextColor(150); // Gray color
             (doc as any).setGState(new (doc as any).GState({ opacity: 0.2 }));
-            doc.text("COPIA", pageWidth / 2, yOffset + (halfPage / 2), {
+            doc.text("COPIA", pageWidth / 2, sectionTop + (halfPage / 2), {
                 align: 'center',
                 angle: 45,
                 baseline: 'middle'
