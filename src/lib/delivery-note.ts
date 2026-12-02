@@ -1,6 +1,6 @@
 import type { Warehouse } from '@/lib/inventory-data';
 import type { TransferFormValues } from '@/components/transfer-form';
-import { drawLetterhead } from '@/lib/pdf-letterhead';
+import { drawLetterhead, loadLetterheadLogo } from '@/lib/pdf-letterhead';
 
 export const generateDeliveryNotePDF = async (data: TransferFormValues, transferId: string, warehouses: Warehouse[]) => {
     const { default: jsPDF } = await import('jspdf');
@@ -12,6 +12,7 @@ export const generateDeliveryNotePDF = async (data: TransferFormValues, transfer
     const pageHeight = doc.internal.pageSize.getHeight();
     const margin = 14;
     const halfPage = pageHeight / 2;
+    const logoDataUrl = await loadLetterheadLogo();
 
     let qrDataUrl = '';
     try {
@@ -25,7 +26,7 @@ export const generateDeliveryNotePDF = async (data: TransferFormValues, transfer
         const sourceName = data.sourceId === 'factory' ? 'Fábrica' : (warehouses.find(w => String(w.id) === data.sourceId)?.name || 'N/A');
         const transferDate = new Date().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });
 
-        const yOffset = drawLetterhead(doc, sectionTop, margin) - 2;
+        const yOffset = drawLetterhead(doc, sectionTop, margin, logoDataUrl) - 2;
 
         doc.setFontSize(20);
         doc.text("Nota de Entrega", margin, yOffset + 8);

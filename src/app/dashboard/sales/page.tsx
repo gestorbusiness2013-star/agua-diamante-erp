@@ -46,7 +46,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { initialUsers } from "@/lib/users-data";
 import { verifyAdminCredentials } from "@/lib/auth-helpers";
-import { drawLetterhead } from "@/lib/pdf-letterhead";
+import { drawLetterhead, loadLetterheadLogo } from "@/lib/pdf-letterhead";
 
 declare module 'jspdf' {
     interface jsPDF {
@@ -413,13 +413,14 @@ export default function SalesPage() {
         const pageHeight = doc.internal.pageSize.getHeight();
         const margin = 14;
         const halfPage = pageHeight / 2;
+        const logoDataUrl = await loadLetterheadLogo();
     
         const drawContent = (sectionTop: number, isCopy: boolean) => {
             const baseTitle = sale.documentType === 'Factura' ? 'Factura' : 'Nota de Entrega';
             const docTitle = sale.saleType === 'Cortesía' ? `${baseTitle} (Cortesía)` : baseTitle;
             const saleDate = format(new Date(sale.date), 'dd/MM/yyyy', { locale: es });
 
-            const yOffset = drawLetterhead(doc, sectionTop, margin) - 2;
+            const yOffset = drawLetterhead(doc, sectionTop, margin, logoDataUrl) - 2;
     
             doc.setFontSize(20);
             doc.text(docTitle, margin, yOffset + 8);
