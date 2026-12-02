@@ -2,6 +2,7 @@ import type jsPDF from 'jspdf';
 
 export const COMPANY_INFO = {
     name: 'AGUAS DE FUENTE ALTA C.A',
+    rif: 'J-001274570',
     address:
         'DOMICILIO FISCAL: CTRA VIA POZO DE ROSAS, PRINCIPAL DE GARABATOS LOCAL AFUALCA NRO 01, ' +
         'SECTOR GARABATOS, SAN PEDRO, MIRANDA. ZONA POSTAL 1201',
@@ -23,10 +24,14 @@ export const drawLetterhead = (doc: jsPDF, yOffset: number, margin = 14): number
     doc.setTextColor(0);
     doc.text(COMPANY_INFO.name, centerX, y, { align: 'center' });
 
+    doc.setFontSize(9);
+    y += 4.5;
+    doc.text(`RIF: ${COMPANY_INFO.rif}`, centerX, y, { align: 'center' });
+
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     const addressLines = doc.splitTextToSize(COMPANY_INFO.address, maxWidth) as string[];
-    y += 4.5;
+    y += 4;
     addressLines.forEach((line) => {
         doc.text(line, centerX, y, { align: 'center' });
         y += 3.3;
